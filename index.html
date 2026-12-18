@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Telaio continuo · Simulazione 3D</title>
+<meta name="description" content="Modello tridimensionale di un tavolo in acciaio a 18 tratti. Esplora la deformazione, le tensioni e l'effetto degli appoggi.">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
+<script defer src="fem.js"></script><script defer src="render.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header>
+<div class="brand"><img src="logo.svg" width="38" height="38" alt="">Telaio continuo</div>
+<nav id="navigation" aria-label="Sezioni">
+<button data-go="simulazione" class="selected"><i data-i="box"></i>Simulazione</button>
+<button data-go="risultati"><i data-i="chart"></i>Risultati</button>
+<button data-go="metodo"><i data-i="book"></i>Metodo</button>
+</nav>
+<div class="files"><button id="share" aria-label="Copia link alla simulazione" title="Copia link alla simulazione"><i data-i="link"></i><span>Copia link</span></button><button id="downloads" aria-expanded="false" aria-controls="menu" aria-label="Scarica file"><i data-i="download"></i><span>Scarica</span><i data-i="chev"></i></button>
+<div id="menu" hidden>
+<button id="png"><i data-i="image"></i>Vista attuale <small>PNG</small></button>
+<button id="csv"><i data-i="table"></i>Risultati <small>CSV</small></button>
+<a href="Telaio.glb" download><i data-i="box"></i>Telaio originale <small>GLB</small></a>
+<a href="Telaio-FEM.py" download><i data-i="code"></i>Calcolo FEM <small>PY</small></a>
+</div></div>
+</header><div role="status" id="toast" hidden>Link alla simulazione copiato</div>
+<main>
+<section id="simulazione">
+<div id="stage">
+<div class="toolbar">
+<div class="segments" id="modes" aria-label="Visualizzazione">
+<button data-mode="0"><i data-i="box"></i>Acciaio</button><button data-mode="1"><i data-i="path"></i>Percorso</button><button data-mode="2" class="active"><i data-i="layers"></i>Tensioni</button>
+</div>
+<button class="icon floating" id="full" title="Espandi il modello" aria-label="Espandi il modello"><i data-i="expand"></i></button>
+</div>
+<div class="frame"><canvas id="cv" tabindex="0" aria-label="Modello 3D. Trascina o usa le frecce per ruotare. Usa più o meno per lo zoom."></canvas></div>
+<div id="camera">
+<div class="view"><i data-i="orbit"></i><select id="angle" aria-label="Orientamento della vista"><option value="0">Prospettiva</option><option value="1">Vista foto</option><option value="2">Pianta</option><option value="3">Fianco</option><option value="4">Retro</option><option value="5" disabled>Vista libera</option></select></div>
+<div class="controls"><button id="zoomOut" aria-label="Riduci" title="Riduci"><i data-i="minus"></i></button><button id="zoomIn" aria-label="Ingrandisci" title="Ingrandisci"><i data-i="plus"></i></button><button id="home" aria-label="Ripristina vista" title="Ripristina vista"><i data-i="home"></i></button></div>
+</div>
+<div id="legend">
+<div class="legendTitle">Tensione equivalente <span>MPa</span></div>
+<div class="ramp"></div><div class="scale" id="scale"></div>
+</div>
+<div id="path" hidden>
+<div class="row"><button id="prev" title="Tratto precedente" aria-label="Tratto precedente"><i data-i="minus"></i></button><b id="part"></b><button id="next" title="Tratto successivo" aria-label="Tratto successivo"><i data-i="plus"></i></button></div>
+<input type="range" min="0" max="17" step="1" value="0" id="step" aria-label="Percorso del tubolare">
+</div>
+<div id="steel" hidden>Acciaio S235 · 40 × 40 × 2 mm</div>
+<div id="hint"><i data-i="hand"></i>Trascina per ruotare</div>
+</div>
+<div id="metrics" aria-live="polite">
+<div><i data-i="deflect"></i><div><span>Discesa max. del bordo</span><strong id="disp"></strong></div></div>
+<div><i data-i="stress"></i><div><span>Tensione massima</span><strong id="stress"></strong></div></div>
+<div><i data-i="pin"></i><div><span>Tratto più sollecitato</span><strong id="critical"></strong></div></div>
+</div>
+</section>
+<aside id="panel">
+<div class="row paneltitle"><h1>Parametri</h1><button id="reset" title="Ripristina i parametri iniziali"><i data-i="reset"></i>Ripristina</button></div>
+<div class="group">
+<label for="load">Carico verticale</label>
+<div class="row force"><div id="force"></div><div class="adjust"><button id="less" aria-label="Riduci carico"><i data-i="minus"></i></button><button id="more" aria-label="Aumenta carico"><i data-i="plus"></i></button></div></div>
+<input id="load" type="range" min="100" max="2000" step="1" value="500">
+<div class="row limits"><span>100 N</span><span>2.000 N</span></div>
+<p class="fine">Include il peso della lastra. Il calcolo aggiunge il peso del telaio.</p>
+</div>
+<div class="group fields">
+<label for="kind">Trasmissione del carico</label>
+<select id="kind"><option value="line">Ripartita sul perimetro</option><option value="rigid">Lastra rigida appoggiata</option></select>
+<label for="base">Due tubolari inferiori</label>
+<select id="base"><option value="0">Sollevati di 60 mm</option><option value="1">A filo del pavimento</option></select>
+</div>
+<div class="group toggles">
+<label><i data-i="glass"></i>Mostra lastra<input type="checkbox" role="switch" id="glass"></label>
+<label><i data-i="wave"></i>Deformazione 1∶1<input type="checkbox" role="switch" id="bend"></label>
+<p id="info" class="fine" hidden></p>
+</div>
+<div class="group spec">
+<h2>Telaio in acciaio S235</h2>
+<dl><dt>Ingombro</dt><dd>1.200 × 660 × 390 mm</dd><dt>Sezione</dt><dd>40 × 40 × 2 mm</dd><dt>Massa</dt><dd id="mass"></dd></dl>
+</div>
+<div class="note"><i data-i="info"></i><span id="warning"></span></div>
+</aside>
+<section id="risultati" hidden class="sheet">
+<div class="row"><h1>Risultati FEM</h1><button id="export"><i data-i="download"></i>Esporta CSV</button></div>
+<p id="summary"></p>
+<div class="row charttop"><label for="quantity">Andamento al variare del carico</label><select id="quantity"><option value="0">Discesa del bordo (mm)</option><option value="1">Tensione (MPa)</option></select></div>
+<svg id="chart" viewBox="0 0 760 270" role="img" aria-label="Andamento in funzione del carico in newton"></svg>
+<p class="fine">Seleziona un carico nella tabella per vederlo sul modello 3D.</p>
+<div class="scroll"><table><thead><tr><th>Forza<br>N</th><th>Bordo max.<br>mm</th><th id="plateColumn">Centro<br>mm</th><th>Tensione max.<br>MPa</th><th>Tratto<br>critico</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<section id="metodo" hidden class="sheet">
+<h1>Come funziona il modello</h1>
+<p>Il tubolare forma un percorso chiuso di 18 tratti. Solo due montanti vicini raggiungono il bordo superiore. Per questo la flessione può produrre spostamenti importanti anche se la compressione diretta è modesta.</p>
+<h2>Geometria ricavata dalla foto</h2>
+<p>La struttura misura per ipotesi 1.200 × 660 × 390 mm. Gli assi dei tubolari adiacenti sono sfalsati di 60 mm. Nella variante principale il percorso misura 11,46 m. La quota di due tratti inferiori è incerta, perciò puoi confrontare la configurazione sollevata con quella a terra. La seconda richiede montanti più lunghi.</p>
+<h2>Come arriva la forza al telaio</h2>
+<p><b>Ripartita sul perimetro.</b> Il carico agisce su 3.260 mm di bordo. Una lieve variazione lineare dell’intensità compensa l’interruzione nell’angolo e centra la risultante. Per 500 N si passa da 0,145 a 0,162 N/mm. La lastra trasparente indica solo la posizione iniziale del piano.</p>
+<p><b>Lastra rigida appoggiata.</b> La forza verticale agisce al centro. La lastra può inclinarsi e perdere contatto con parte del telaio. Nella vista Tensioni, dall’alto, i cerchi bianchi indicano dove la lastra scarica il peso. Il piano disegnato misura 1.140 × 600 × 10 mm. Lo spessore ha solo funzione grafica.</p>
+<h2>Analisi agli elementi finiti</h2>
+<p>Ogni configurazione ha 16 carichi precalcolati. Il cursore seleziona il valore disponibile più vicino. Le travi di Eulero–Bernoulli hanno sei gradi di libertà per nodo e lunghezza massima di 25 mm. Il modello include torsione di Saint-Venant, nodi saldati rigidi e contatti unilaterali verticali senza attrito. La gravità del telaio è sempre inclusa. Gli spostamenti partono dalla forma ideale senza peso.</p>
+<p>Per l’acciaio S235 si assumono E = 210.000 MPa, ν = 0,30, G = E / 2,6, densità di 7.850 kg/m³ e snervamento nominale a 235 MPa. Con spigoli vivi la sezione ha area di 304 mm², momento d’inerzia di 73.365 mm⁴ e costante torsionale approssimata di 109.744 mm⁴.</p>
+<h2>Lettura delle tensioni</h2>
+<p>La mappa usa il massimo alle estremità di ogni elemento. I colori sono relativi al massimo del caso selezionato. Il rosso segnala la parte più sollecitata e può comparire anche a carichi bassi.</p>
+<div class="formula">σ = |N|/A + (|M₁| + |M₂|) b/(2I)<br>τ ≈ |T| / [2(b − t)²t]<br>σ<sub>eq</sub> ≈ √(σ² + 3τ²)</div>
+<p>Con i due tratti sollevati e 500 N sul bordo, il contributo assiale alla tensione nella sezione critica è circa 1,16 MPa. La tensione equivalente è 87,38 MPa. Ripetendo il calcolo con passo massimo di 18 mm si ottiene ancora una discesa di 27,77 mm.</p>
+<h2>Limiti della simulazione</h2>
+<p>Intorno a 1,30 kN il modello principale prevede un nuovo contatto con il suolo. Raggiunge nominalmente 235 MPa a circa 1,91 kN, con una discesa di circa 64 mm. A questi spostamenti la teoria lineare perde affidabilità. Il calcolo non verifica la portata sicura, il vetro, i giunti, l’instabilità, il taglio trasversale e gli effetti geometrici del secondo ordine.</p>
+<p class="refs"><a href="https://eurocodeapplied.com/design/en1993/steel-design-properties" target="_blank" rel="noopener">Proprietà dell’acciaio</a> · <a href="https://store.uni.com/uni-en-1730-2012" target="_blank" rel="noopener">UNI EN 1730</a> · <a href="https://store.uni.com/uni-en-12521-2024" target="_blank" rel="noopener">UNI EN 12521</a></p>
+</section>
+</main>
+</body></html>
